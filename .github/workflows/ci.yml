@@ -102,9 +102,11 @@ jobs:
       - uses: crystal-lang/install-crystal@v1
       # For msvc targets the compiler ignores the annotation's pkg_config
       # and links plain `git2.lib` through cl.exe (verified via
-      # --cross-compile), resolved through /LIBPATH link flags. Build a
-      # static libgit2 2.0.0: bundled zlib, no network transports, so
-      # nothing else has to be linked at the final step.
+      # --cross-compile). Crystal's own "cannot locate the .lib" check
+      # searches the LIB environment (not --link-flags), so export the
+      # lib dir through LIB as well and pass an absolute /LIBPATH for
+      # the final link. Static libgit2 2.0.0: bundled zlib, no network
+      # transports, so nothing else has to be linked.
       - name: Install libgit2 2.0.0 (MSVC, static)
         shell: pwsh
         run: |
@@ -117,4 +119,7 @@ jobs:
           cmake --build libgit2-build --config Release --parallel
           cmake --install libgit2-build --config Release
           Get-ChildItem libgit2-inst/lib
-      - run: crystal spec --link-flags "/LIBPATH:libgit2-inst/lib"
+          $libdir = Join-Path $PWD "libgit2-inst" "lib"
+          Add-Content $env:GITHUB_ENV "LIB=$libdir;$env:LIB"
+          Add-Content $env:GITHUB_ENV "LIBGIT2_LIBDIR=$libdir"
+      - run: crystal spec --link-flags "/LIBPATH:$env:LIBGIT2_LIBDIR"

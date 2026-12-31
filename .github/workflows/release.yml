@@ -53,8 +53,9 @@ jobs:
           echo "PKG_CONFIG_PATH=$HOME/.local/lib/pkgconfig" >> "$GITHUB_ENV"
           PKG_CONFIG_PATH="$HOME/.local/lib/pkgconfig" pkg-config --modversion libgit2
       # Static MSVC build: for msvc targets the compiler links plain
-      # `git2.lib` through cl.exe, resolved via /LIBPATH (pkg_config is
-      # ignored on Windows).
+      # `git2.lib` through cl.exe (pkg_config is ignored on Windows).
+      # Crystal's lib lookup uses the LIB environment — export it and
+      # pass an absolute /LIBPATH for the final link.
       - name: Install libgit2 2.0.0 (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -68,9 +69,12 @@ jobs:
           cmake --build libgit2-build --config Release --parallel
           cmake --install libgit2-build --config Release
           Get-ChildItem libgit2-inst/lib
+          $libdir = Join-Path $PWD "libgit2-inst" "lib"
+          Add-Content $env:GITHUB_ENV "LIB=$libdir;$env:LIB"
+          Add-Content $env:GITHUB_ENV "LIBGIT2_LIBDIR=$libdir"
       - run: crystal spec
         if: runner.os != 'Windows'
-      - run: crystal spec --link-flags "/LIBPATH:libgit2-inst/lib"
+      - run: crystal spec --link-flags "/LIBPATH:$env:LIBGIT2_LIBDIR"
         if: runner.os == 'Windows'
 
   release:
