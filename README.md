@@ -1,6 +1,7 @@
 # git.cr
 
 [![CI](https://github.com/OrelSokolov/git.cr/actions/workflows/ci.yml/badge.svg)](https://github.com/OrelSokolov/git.cr/actions/workflows/ci.yml)
+[![Release](https://github.com/OrelSokolov/git.cr/actions/workflows/release.yml/badge.svg)](https://github.com/OrelSokolov/git.cr/actions/workflows/release.yml)
 
 Crystal bindings to **libgit2 2.x**: repositories, commits, branches, merges,
 diffs and patch files, fetch/pull/push — as pure C API calls. No git CLI,
@@ -12,12 +13,16 @@ no shelling out: everything happens inside your binary through libgit2.
 ## Requirements
 
 - Crystal >= 1.10
-- libgit2 >= 2.0 found by pkg-config:
+- libgit2 >= 2.0:
   - macOS: `brew install libgit2`
   - Linux: build libgit2 2.x (distro packages are usually 1.x — see below)
+  - Windows (msvc targets): build a static `git2.lib` with cmake and pass
+    `--link-flags "/LIBPATH:<dir>"` — the pkg-config hint in the `Link`
+    annotation is ignored on Windows, `cl.exe` links plain `git2.lib`
 
 The library calls `git_libgit2_init` at require time, so no manual
-initialization is needed.
+initialization is needed. CI runs the full spec suite on Linux, macOS and
+Windows.
 
 ## Installation
 

@@ -24,13 +24,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Windows targets are not exercised: the shard is not built or
-        # tested against a Windows libgit2 yet.
         target:
           - x86_64-linux-gnu
           - aarch64-linux-gnu
           - x86_64-apple-darwin
           - aarch64-apple-darwin
+          - x86_64-pc-windows-msvc
+          - aarch64-pc-windows-msvc
     steps:
       - uses: actions/checkout@v7
       - uses: crystal-lang/install-crystal@v1
@@ -92,3 +92,29 @@ jobs:
           echo "PKG_CONFIG_PATH=$HOME/.local/lib/pkgconfig" >> "$GITHUB_ENV"
           PKG_CONFIG_PATH="$HOME/.local/lib/pkgconfig" pkg-config --modversion libgit2
       - run: crystal spec
+
+  spec-windows:
+    name: Spec on Windows
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: crystal-lang/install-crystal@v1
+      # For msvc targets the compiler ignores the annotation's pkg_config
+      # and links plain `git2.lib` through cl.exe (verified via
+      # --cross-compile), resolved through /LIBPATH link flags. Build a
+      # static libgit2 2.0.0: bundled zlib, no network transports, so
+      # nothing else has to be linked at the final step.
+      - name: Install libgit2 2.0.0 (MSVC, static)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          curl.exe -sL -o libgit2.tar.gz https://github.com/libgit2/libgit2/archive/refs/tags/v2.0.0.tar.gz
+          tar xzf libgit2.tar.gz
+          cmake -S libgit2-2.0.0 -B libgit2-build -DBUILD_TESTS=OFF `
+                -DCMAKE_INSTALL_PREFIX="$PWD/libgit2-inst" `
+                -DBUILD_SHARED_LIBS=OFF -DUSE_SSH=OFF -DUSE_HTTP=OFF -DUSE_SHA256=Builtin
+          cmake --build libgit2-build --config Release --parallel
+          cmake --install libgit2-build --config Release
+          Get-ChildItem libgit2-inst/lib
+      - run: crystal spec --link-flags "/LIBPATH:libgit2-inst/lib"

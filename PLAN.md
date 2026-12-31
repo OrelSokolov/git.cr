@@ -44,11 +44,19 @@
   `add` → `commit` (родичи из MERGE_HEAD подхватываются автоматически) →
   state cleanup. Откат: `abort_merge`.
 
-## CI
+## CI/CD
 
-- macOS: `brew install libgit2` (2.0.0 в бутылках).
-- Linux: libgit2 2.0.0 собирается cmake'ом из тарбола (дистрибутивной 2.x нет).
-- Кросс-типчек (`--no-codegen`) на 4 десктоп-таргетах.
+- **CI** (push/PR): кросс-типчек `--no-codegen` на 6 таргетах (linux ×2,
+  darwin ×2, windows-msvc ×2) + полные спеки на Linux (crystal latest и
+  1.10), macOS и Windows.
+- **CD**: `release.yml` — тег `v*` → spec-гейт на трёх ОС → GitHub Release
+  с автогенерируемыми нотами (библиотека бинарники не шлёт, как у net_ssh.cr).
+- libgit2 2.0.0 везде собирается из тарбола (дистрибутивные пакеты 1.x,
+  у macOS-образа закэширован brew-тап без 2.x бутылки).
+- Windows: pkg_config в `@[Link]` игнорируется для msvc-таргетов —
+  компилятор линкует просто `git2.lib` через `cl.exe` (проверено
+  `--cross-compile`); в джобе собирается статический git2.lib и
+  передаётся `/LIBPATH` через `--link-flags`.
 
 ## Статическая компоновка — проверено (macOS/arm64, libgit2 2.0.0)
 
