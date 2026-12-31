@@ -73,23 +73,22 @@ jobs:
     name: Spec on macOS
     runs-on: macos-latest
     timeout-minutes: 20
-    env:
-      HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: crystal-lang/install-crystal@v1
-      - name: Install libgit2 (>= 2.0)
-        # The image ships libgit2 1.9.x; `brew install` is a no-op when the
-        # package is present, so force an upgrade and hard-fail unless the
-        # required 2.x ABI is actually resolved.
+      # The macOS image ships brew libgit2 1.9.x and its cached tap has no
+      # 2.x bottle (`brew install` and `brew upgrade` are both no-ops without
+      # `brew update`), so build 2.0.0 from source like the Linux job. The
+      # cmake-installed dylib has an @rpath install name — rewrite it to the
+      # absolute path so the spec binary needs no rpath.
+      - name: Install libgit2 2.0.0
         run: |
-          if ! pkg-config --exists 'libgit2 >= 2'; then
-            brew install libgit2 || true
-            brew upgrade libgit2 || true
-          fi
-          pkg-config --modversion libgit2
-          pkg-config --exists 'libgit2 >= 2' || {
-            echo "::error::libgit2 >= 2.0 required, found $(pkg-config --modversion libgit2 2>/dev/null || echo none)"
-            exit 1
-          }
+          set -e
+          curl -sL https://github.com/libgit2/libgit2/archive/refs/tags/v2.0.0.tar.gz | tar xz
+          cmake -S libgit2-2.0.0 -B libgit2-build -DBUILD_TESTS=OFF -DCMAKE_INSTALL_PREFIX="$HOME/.local"
+          cmake --build libgit2-build --parallel "$(sysctl -n hw.ncpu)"
+          cmake --install libgit2-build
+          install_name_tool -id "$HOME/.local/lib/libgit2.2.0.dylib" "$HOME/.local/lib/libgit2.2.0.dylib"
+          echo "PKG_CONFIG_PATH=$HOME/.local/lib/pkgconfig" >> "$GITHUB_ENV"
+          PKG_CONFIG_PATH="$HOME/.local/lib/pkgconfig" pkg-config --modversion libgit2
       - run: crystal spec
