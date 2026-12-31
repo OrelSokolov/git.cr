@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Cross-platform type-check of the shard + every spec file against each
+  # desktop target. --no-codegen skips LLVM codegen and linking, so no
+  # libgit2 toolchain is needed.
+  compile:
+    name: Compile ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows targets are not exercised: the shard is not built or
+        # tested against a Windows libgit2 yet.
+        target:
+          - x86_64-linux-gnu
+          - aarch64-linux-gnu
+          - x86_64-apple-darwin
+          - aarch64-apple-darwin
+    steps:
+      - uses: actions/checkout@v7
+      - uses: crystal-lang/install-crystal@v1
+      - name: Type-check shard and specs
+        run: |
+          set -e
+          crystal build --no-codegen --target "${{ matrix.target }}" src/git2.cr
+          for spec in spec/*_spec.cr; do
+            crystal build --no-codegen --target "${{ matrix.target }}" "$spec"
+          done
+
+  spec-linux:
+    name: Spec on Linux (crystal ${{ matrix.crystal }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        crystal: [latest, "1.10"] # 1.10 = minimum from shard.yml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: ${{ matrix.crystal }}
+      # The shard targets the libgit2 2.0 ABI; distro packages ship 1.x
+      # (different git_oid layout), so build 2.0.0 from source.
+      - name: Install libgit2 2.0.0
+        run: |
+          set -e
+          sudo apt-get update && sudo apt-get install -y cmake libssl-dev
+          curl -sL https://github.com/libgit2/libgit2/archive/refs/tags/v2.0.0.tar.gz | tar xz
+          cmake -S libgit2-2.0.0 -B libgit2-build -DBUILD_TESTS=OFF -DCMAKE_INSTALL_PREFIX=/usr/local
+          cmake --build libgit2-build --parallel "$(nproc)"
+          sudo cmake --install libgit2-build
+          sudo ldconfig
+          pkg-config --modversion libgit2
+      - run: crystal spec
+
+  spec-macos:
+    name: Spec on macOS
+    runs-on: macos-latest
+    timeout-minutes: 20
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: crystal-lang/install-crystal@v1
+      - name: Install libgit2 (>= 2.0)
+        run: pkg-config --exists 'libgit2 >= 2' || brew install libgit2
+      - run: crystal spec

@@ -1,0 +1,11 @@
+name: git2
+version: 0.1.0
+crystal: ">= 1.10.0"
+description: |
+  Crystal bindings to libgit2 2.x: init/open/clone, status, add/commit,
+  log, branches, merge (incl. conflict reporting), diff, patch files
+  (save/apply), fetch/pull/push with credentials — pure C API calls,
+  no git CLI involved.
+authors:
+  - oleg
+license: MIT
