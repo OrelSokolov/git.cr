@@ -33,7 +33,10 @@ def write_file(repo : Git2::Repository, name : String, content : String) : Nil
 end
 
 def read_file(repo : Git2::Repository, name : String) : String
-  File.read(File.join(repo.workdir.not_nil!, name))
+  # Windows runners come with core.autocrlf=true (Git for Windows system
+  # config), so files written by libgit2 checkout use CRLF. Normalize for
+  # the assertions — the specs test git operations, not EOL bytes.
+  File.read(File.join(repo.workdir.not_nil!, name)).gsub("\r\n", "\n")
 end
 
 def make_commit(repo : Git2::Repository, files : Hash(String, String), message : String) : Git2::Commit
