@@ -79,5 +79,17 @@ jobs:
       - uses: actions/checkout@v7
       - uses: crystal-lang/install-crystal@v1
       - name: Install libgit2 (>= 2.0)
-        run: pkg-config --exists 'libgit2 >= 2' || brew install libgit2
+        # The image ships libgit2 1.9.x; `brew install` is a no-op when the
+        # package is present, so force an upgrade and hard-fail unless the
+        # required 2.x ABI is actually resolved.
+        run: |
+          if ! pkg-config --exists 'libgit2 >= 2'; then
+            brew install libgit2 || true
+            brew upgrade libgit2 || true
+          fi
+          pkg-config --modversion libgit2
+          pkg-config --exists 'libgit2 >= 2' || {
+            echo "::error::libgit2 >= 2.0 required, found $(pkg-config --modversion libgit2 2>/dev/null || echo none)"
+            exit 1
+          }
       - run: crystal spec
